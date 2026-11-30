@@ -1,0 +1,36 @@
+# Node.js
+frontend/node_modules/
+frontend/package-lock.json
+frontend/build/
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.env
+.venv
+
+# Django
+*.db
+*.sqlite3
+
+# Logs
+backend/logs/*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Celery
+celerybeat-schedule
