@@ -82,4 +82,4 @@ CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", "redis://localhost:6379/1")
 CELERY_TASK_DEFAULT_QUEUE = "scrape_queue"
 
-GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "76895620004-m28mfrckgvijf4934unrbvl4j6mrmo0f.apps.googleusercontent.com")
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")

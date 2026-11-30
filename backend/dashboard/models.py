@@ -38,7 +38,7 @@ class DiscoveredURL(models.Model):
     request_id = models.CharField(max_length=100, db_index=True)
     city = models.CharField(max_length=120, db_index=True)
     url = models.URLField(max_length=1200, db_index=True)
-    source = models.CharField(max_length=32, default="discovery")  # discovery | manual_input
+    source = models.CharField(max_length=32, default="discovery")
     status = models.CharField(
         max_length=32,
         choices=ExtractionStatus.choices,
@@ -57,7 +57,7 @@ class QueueItem(models.Model):
     request_id = models.CharField(max_length=100, db_index=True)
     city = models.CharField(max_length=120, db_index=True)
     page_url = models.URLField(max_length=1200, db_index=True)
-    max_review_pages = models.IntegerField(default=0)  # 0 => all available review pages (100 to 50,000+)
+    max_review_pages = models.IntegerField(default=0)
     queue_status = models.CharField(
         max_length=32,
         choices=ExtractionStatus.choices,
@@ -146,7 +146,7 @@ class RestaurantReview(models.Model):
 class ExtractionLog(models.Model):
     uuid = models.UUIDField(default=uuid.uuid4, editable=False, unique=True, db_index=True)
     request_id = models.CharField(max_length=100, db_index=True)
-    stage = models.CharField(max_length=64, db_index=True)  # discovery | detail_scrape | reviews | auth
+    stage = models.CharField(max_length=64, db_index=True)
     status = models.CharField(
         max_length=32,
         choices=ExtractionStatus.choices,

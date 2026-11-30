@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import AuthPanel from "./components/AuthPanel";
-
-const API_BASE = process.env.REACT_APP_API_URL || "http://localhost:8000";
+import authPanel from "./components/auth_panel";
+import logsPanel from "./components/logs_panel";
+import { scraperApi } from "./api/scraper_api";
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -16,23 +16,18 @@ export default function App() {
   const [dbSummary, setDbSummary] = useState("DB: scraper");
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/auth/session/`, { credentials: "include" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d.authenticated && d.user) setUser(d.user);
-      })
+    scraperApi.checkSession().then(({ data }) => {
+      if (data.authenticated && data.user) setUser(data.user);
+    })
       .catch(() => {})
       .finally(() => setAuthChecked(true));
   }, []);
 
   async function refreshHealthAndLocations() {
     try {
-      const [hRes, lRes] = await Promise.all([
-        fetch(`${API_BASE}/api/health/`),
-        fetch(`${API_BASE}/api/locations/`),
-      ]);
-      const hData = await hRes.json();
-      const lData = await lRes.json();
+      const [hRes, lRes] = await Promise.all([scraperApi.getHealth(), scraperApi.getLocations()]);
+      const hData = hRes.data;
+      const lData = lRes.data;
       setDbSummary(
         `DB: ${hData.database || "scraper"} (${hData.restaurants_count || 0} restaurants / ${hData.reviews_count || 0} reviews)`
       );
@@ -48,18 +43,14 @@ export default function App() {
 
   async function fetchLocationRecords(locObj) {
     if (!locObj) return;
-    const res = await fetch(
-      `${API_BASE}/api/location-data/?location=${encodeURIComponent(locObj.location)}&city=${encodeURIComponent(locObj.city)}`
-    );
-    const data = await res.json();
+    const { data } = await scraperApi.getLocationData(locObj.location, locObj.city);
     setRecords(data.records || []);
   }
 
   async function pollLogs(reqId) {
     if (!reqId) return;
     try {
-      const res = await fetch(`${API_BASE}/api/tables/${encodeURIComponent(reqId)}/`);
-      const data = await res.json();
+      const { data } = await scraperApi.getTables(reqId);
       setLogs(data.logs || []);
       await refreshHealthAndLocations();
       const sel = selectedIdx !== "" ? locations[Number(selectedIdx)] : null;
@@ -88,7 +79,7 @@ export default function App() {
 
   async function handleDeleteRecord(rec) {
     if (!rec || !rec.restaurant_id) return;
-    await fetch(`${API_BASE}/api/restaurants/${rec.restaurant_id}/`, { method: "DELETE" });
+    await scraperApi.deleteRestaurant(rec.restaurant_id);
     setRecords((prev) => prev.filter((item) => item.restaurant_id !== rec.restaurant_id));
     await refreshHealthAndLocations();
   }
@@ -96,16 +87,7 @@ export default function App() {
   async function handleExtractSelected() {
     if (!selectedLoc) return;
     setStatusBanner(`Starting paginated discovery & scraping for ${selectedLoc.label}...`);
-    const res = await fetch(`${API_BASE}/api/extract/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        city: selectedLoc.city,
-        location: selectedLoc.label,
-        max_review_pages: 0,
-      }),
-    });
-    const data = await res.json();
+    const { data } = await scraperApi.startExtract(selectedLoc.city, selectedLoc.label, 0);
     setRequestId(data.request_id || "");
     setStatusBanner(`Queued ${selectedLoc.label} (request_id: ${data.request_id}) in scraper DB.`);
     await refreshHealthAndLocations();
@@ -113,18 +95,13 @@ export default function App() {
 
   async function handleExtractAll85() {
     setStatusBanner("Queueing all 85 Zomato locations for paginated discovery & scraping...");
-    const res = await fetch(`${API_BASE}/api/extract-all/`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ max_review_pages: 0 }),
-    });
-    const data = await res.json();
+    const { data } = await scraperApi.startExtractAll(0);
     setStatusBanner(`Queued ${data.total_queued || 85} locations (group_id: ${data.group_id}).`);
     await refreshHealthAndLocations();
   }
 
   async function handleLogout() {
-    await fetch(`${API_BASE}/api/auth/logout/`, { method: "POST", credentials: "include" });
+    await scraperApi.logout();
     setUser(null);
   }
 
@@ -133,7 +110,7 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthPanel onAuthenticated={setUser} />;
+    return <authPanel onAuthenticated={setUser} />;
   }
 
   const filteredRecords = records.filter((r) => {
@@ -166,7 +143,7 @@ export default function App() {
           <div>
             <h1 className="text-xl font-bold text-rose-500">Zomato Location Intelligence Dashboard</h1>
             <p className="text-xs text-slate-400">
-              85 India Cities • Django + 4 Celery Workers • PostgreSQL (scraper) • Signed in as {user.email || user.username}
+              85 India Cities • Django + Celery Workers • PostgreSQL (scraper) • Signed in as {user.email || user.username}
             </p>
           </div>
           <div className="flex items-center gap-3 text-xs">
@@ -333,20 +310,7 @@ export default function App() {
           )}
         </section>
 
-        {logs.length > 0 && (
-          <section className="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2">
-            <h3 className="text-sm font-bold text-slate-200">Extraction Logs (request_id: {requestId})</h3>
-            <div className="max-h-64 overflow-y-auto space-y-1.5 text-xs font-mono">
-              {logs.map((lg) => (
-                <div key={lg.id} className="p-2 rounded bg-slate-950 border border-slate-800 flex flex-wrap gap-2">
-                  <span className="text-indigo-400">[{lg.status}]</span>
-                  <span className="text-slate-400">{lg.stage}:</span>
-                  <span className="text-slate-200">{lg.message}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        <logsPanel logs={logs} />
       </main>
     </div>
   );

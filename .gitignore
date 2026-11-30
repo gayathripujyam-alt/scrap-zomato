@@ -2,7 +2,7 @@
 frontend/node_modules/
 frontend/package-lock.json
 frontend/build/
-.env
+frontend/.env
 
 # Python
 __pycache__/

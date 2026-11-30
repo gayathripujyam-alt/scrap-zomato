@@ -31,6 +31,11 @@ DEFAULT_HEADERS = {
 
 
 class ZomatoSessionClient:
+    """
+    HTTP client for Zomato webroutes APIs with automatic CSRF refresh
+    and retry on 401, 403, 429, 500, 502, 503, 504.
+    """
+
     def __init__(self, timeout: int = 15, max_attempts: int = MAX_AUTO_RETRIES) -> None:
         self.timeout = timeout
         self.max_attempts = max_attempts
